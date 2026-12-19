@@ -1,0 +1,11 @@
+/target
+/ui/dist
+@eaDir/
+# the retired Electron/Python version (kept locally only)
+/.alt
+# local secrets / env
+.env
+*.env
+*.pem
+*.key
+.review/

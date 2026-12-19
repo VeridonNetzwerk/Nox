@@ -1,0 +1,56 @@
+[package]
+name = "nox"
+version = "0.1.0"
+description = "Nox - Windows desktop AI assistant"
+edition = "2021"
+license = "MIT"
+
+[lib]
+name = "nox_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
+nox-shared = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rusqlite = { version = "0.32", features = ["bundled"] }
+# "multipart" is required for voice transcription uploads (src-tauri/src/voice.rs).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "rustls-tls-native-roots", "json", "stream", "multipart"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread", "process"] }
+futures-util = "0.3"
+uuid = { version = "1", features = ["v4"] }
+parking_lot = "0.12"
+base64 = "0.22"
+cpal = "0.15"
+dirs = "5"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+# default-fancy pulls parsing/default-syntaxes/default-themes/html/regex-fancy,
+# so no Oniguruma / C dependency is required.
+syntect = { version = "5", default-features = false, features = ["default-fancy"] }
+# code mode (agent tools): gitignore-aware walking, globs, regex search, diffs
+ignore = "0.4"
+globset = "0.4"
+regex = "1"
+similar = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+# local speech recognition: unpack the official whisper.cpp Windows build
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+# text-to-speech through the built-in Windows SAPI voices (offline, free)
+windows = { version = "0.62", features = ["Win32_Media_Speech", "Win32_System_Com", "Win32_Foundation", "Win32_System_Power", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_System_Diagnostics_Debug"] }
+
+# Standard Tauri 2 convention: production builds must be built with
+#   cargo build --release -p nox --features custom-protocol
+# which makes the tauri crate use the embedded asset protocol instead of devUrl
+# (http://localhost:1420). Deliberately NOT a default feature, so `cargo build`
+# / `tauri dev` keep using the dev server.
+[features]
+custom-protocol = ["tauri/custom-protocol"]

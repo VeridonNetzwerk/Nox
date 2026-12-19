@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/shared", "src-tauri", "ui"]
+
+[workspace.dependencies]
+nox-shared = { path = "crates/shared" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release.package.nox-ui]
+opt-level = "z"

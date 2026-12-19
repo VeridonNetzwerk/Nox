@@ -1,0 +1,14 @@
+pub mod artifact_panel;
+pub mod artifacts_page;
+pub mod chat;
+pub mod code_mode;
+pub mod code_view;
+pub mod composer;
+pub mod home;
+pub mod menu;
+pub mod message;
+pub mod popup;
+pub mod projects;
+pub mod settings;
+pub mod sidebar;
+pub mod titlebar;

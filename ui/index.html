@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      No per-document CSP here on purpose. The policy lives in
+      src-tauri/tauri.conf.json -> app.security.csp, which Tauri injects for the
+      production (custom-protocol) build. The previous inline meta CSP used
+      'unsafe-wasm-eval' (an invalid keyword instead of 'wasm-unsafe-eval') and
+      omitted 'unsafe-inline' from script-src, so trunk's inline module init
+      script (the `await init({ module_or_path: ... })` bootstrap) was blocked
+      and the window rendered blank. It also had no connect-src allowance for
+      Tauri IPC.
+    -->
+    <title>Nox</title>
+    <link data-trunk rel="rust" data-wasm-opt="z" />
+    <link data-trunk rel="css" href="style/app.css" />
+    <link data-trunk rel="css" href="style/popup.css" />
+  </head>
+  <body></body>
+</html>
