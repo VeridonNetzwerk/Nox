@@ -167,6 +167,7 @@ const PAGE_PRIVACY: &str = "privacy";
 const PAGE_MODELS: &str = "models";
 const PAGE_CODE: &str = "code";
 const PAGE_DESKTOP: &str = "desktop";
+const PAGE_VOICE: &str = "voice";
 
 #[derive(Clone, Copy)]
 struct NavEntry {
@@ -180,24 +181,31 @@ const GROUP_ACCOUNT: &[NavEntry] = &[
     NavEntry { id: PAGE_USAGE, icon: "gauge", label_key: "settings.nav.usage" },
 ];
 
-const GROUP_APP: &[NavEntry] = &[
-    NavEntry { id: PAGE_DISPLAY, icon: "palette", label_key: "settings.nav.display" },
+const GROUP_NOX: &[NavEntry] = &[
     NavEntry { id: PAGE_CLAUDE, icon: "bulb", label_key: "settings.nav.claude" },
     NavEntry { id: PAGE_FEATURES, icon: "sliders", label_key: "settings.nav.features" },
-    NavEntry { id: PAGE_NOTIFICATIONS, icon: "bell", label_key: "settings.nav.notifications" },
-    NavEntry { id: PAGE_PRIVACY, icon: "shield", label_key: "settings.nav.privacy" },
+    NavEntry { id: PAGE_VOICE, icon: "mic", label_key: "settings.nav.voice" },
     NavEntry { id: PAGE_MODELS, icon: "box", label_key: "settings.nav.models" },
 ];
 
-const GROUP_CODE: &[NavEntry] = &[
+const GROUP_APP: &[NavEntry] = &[
+    NavEntry { id: PAGE_DISPLAY, icon: "palette", label_key: "settings.nav.display" },
+    NavEntry { id: PAGE_NOTIFICATIONS, icon: "bell", label_key: "settings.nav.notifications" },
+    NavEntry { id: PAGE_PRIVACY, icon: "shield", label_key: "settings.nav.privacy" },
+    NavEntry { id: PAGE_DESKTOP, icon: "monitor", label_key: "settings.nav.desktop" },
     NavEntry { id: PAGE_CODE, icon: "code", label_key: "settings.nav.code" },
 ];
 
-const GROUP_DESKTOP: &[NavEntry] = &[
-    NavEntry { id: PAGE_DESKTOP, icon: "monitor", label_key: "settings.nav.desktop" },
-];
+const GROUPS: &[&[NavEntry]] = &[GROUP_ACCOUNT, GROUP_NOX, GROUP_APP];
 
-const GROUPS: &[&[NavEntry]] = &[GROUP_ACCOUNT, GROUP_APP, GROUP_CODE, GROUP_DESKTOP];
+/// Heading of the nav group that starts with page `first`.
+fn group_label(first: &str) -> String {
+    match first {
+        PAGE_PROFILE => t("settings.group.account"),
+        PAGE_CLAUDE => t("settings.group.nox"),
+        _ => t("settings.group.app"),
+    }
+}
 
 /// Label of a page id (used for the content heading).
 fn nav_label(id: &str) -> String {
@@ -1243,6 +1251,7 @@ pub fn SettingsModal() -> impl IntoView {
         };
 
         view! {
+            <div class="settings-part" style:display=move || if page.get() == PAGE_VOICE { "none" } else { "contents" }>
             <div class="settings-row">
                 <div class="settings-row__labels">
                     <span class="settings-row__label">{ t("settings.features.artifacts") }</span>
@@ -1261,8 +1270,9 @@ pub fn SettingsModal() -> impl IntoView {
                     <input type="checkbox" class="toggle" prop:checked=charts on:change=toggle_charts />
                 </label>
             </div>
-
-            <div class="settings-section">{ t("settings.voice") }</div>
+            </div>
+            <div class="settings-part" style:display=move || if page.get() == PAGE_VOICE { "contents" } else { "none" }>
+            <div class="settings-section">{ t("settings.voice.wake") }</div>
             <div class="settings-row">
                 <div class="settings-row__labels">
                     <span class="settings-row__label">{ t("settings.wake_word") }</span>
@@ -1301,6 +1311,7 @@ pub fn SettingsModal() -> impl IntoView {
                         draft.update(|d| if let Some(s) = d.as_mut() { s.voice_idle_timeout = v.min(600); });
                     } />
             </div>
+            <div class="settings-section">{ t("settings.voice.recognition") }</div>
             <div class="settings-row">
                 <div class="settings-row__labels">
                     <span class="settings-row__label">{ t("settings.stt") }</span>
@@ -1331,6 +1342,7 @@ pub fn SettingsModal() -> impl IntoView {
                     </div>
                 </div>
             </Show>
+            <div class="settings-section">{ t("settings.voice.output") }</div>
             <div class="settings-row">
                 <div class="settings-row__labels">
                     <span class="settings-row__label">{ t("settings.tts") }</span>
@@ -1400,6 +1412,7 @@ pub fn SettingsModal() -> impl IntoView {
                     <span class="settings-row__label">{ t("settings.hotkey") }</span>
                 </div>
                 <input class="input settings-text" prop:value=hotkey on:input=edit_hotkey />
+            </div>
             </div>
         }
         .into_any()
@@ -1936,6 +1949,7 @@ pub fn SettingsModal() -> impl IntoView {
                                 let((group, is_last))
                             >
                                 <div class="settings-nav__group">
+                                    <div class="settings-nav__label">{ group.first().map(|e| group_label(e.id)).unwrap_or_default() }</div>
                                     <For each=move || group.clone() key=|e| e.id.clone() let:e>
                                         { nav_item(e.id, e.icon, t(e.label_key)) }
                                     </For>
@@ -1949,12 +1963,15 @@ pub fn SettingsModal() -> impl IntoView {
                         </nav>
 
                         <div class="settings-content">
-                            <h3 class="settings-content__title">{ move || nav_label(page.get()) }</h3>
+                            <div class="settings-content__head">
+                                <h3 class="settings-content__title">{ move || nav_label(page.get()) }</h3>
+                                <p class="settings-content__desc">{ move || t(&format!("settings.desc.{}", page.get())) }</p>
+                            </div>
                             { move || match page.get() {
                                 PAGE_PROFILE => if draft.get().is_some() { profile_body() } else { view! { <></> }.into_any() },
                                 PAGE_USAGE => usage_body(),
                                 PAGE_DISPLAY => if draft.get().is_some() { display_body() } else { view! { <></> }.into_any() },
-                                PAGE_FEATURES => if draft.get().is_some() { features_body() } else { view! { <></> }.into_any() },
+                                PAGE_FEATURES | PAGE_VOICE => if draft.get().is_some() { features_body() } else { view! { <></> }.into_any() },
                                 PAGE_PRIVACY => if draft.get().is_some() { privacy_body() } else { view! { <></> }.into_any() },
                                 PAGE_MODELS => if draft.get().is_some() { models_body() } else { view! { <></> }.into_any() },
                                 PAGE_CLAUDE => if draft.get().is_some() { claude_body() } else { view! { <></> }.into_any() },

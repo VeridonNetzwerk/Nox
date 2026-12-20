@@ -165,12 +165,17 @@ pub fn run() {
     let db = open_db();
     let state = AppState::new(db);
 
-    tauri::Builder::default()
-        // must be the first plugin: a second launch focuses the running window
-        // instead of crashing on the shared WebView2 data folder
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let mut builder = tauri::Builder::default();
+    // Must be the first plugin: a second launch focuses the running window
+    // instead of crashing on the shared WebView2 data folder. Dev builds may
+    // opt out (NOX_DEV_MULTI=1, with their own WEBVIEW2_USER_DATA_FOLDER) to
+    // run next to an installed Nox.
+    if !(cfg!(debug_assertions) && std::env::var_os("NOX_DEV_MULTI").is_some()) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             popup::show_main(app);
-        }))
+        }));
+    }
+    builder
         .manage(state)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())

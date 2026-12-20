@@ -211,6 +211,33 @@ fn recent_chats(st: AppState) -> Vec<ConversationMeta> {
     st.conversations.with(|v| v.iter().filter(|c| !c.starred).cloned().collect())
 }
 
+/// Recent chats bucketed like Claude: today, yesterday, last 7 days, last 30 days, older.
+fn recent_groups(st: AppState) -> Vec<(&'static str, Vec<ConversationMeta>)> {
+    let now = js_sys::Date::new_0();
+    let midnight = js_sys::Date::new_with_year_month_day(now.get_full_year(), now.get_month() as i32, now.get_date() as i32)
+        .get_time() as i64;
+    const DAY: i64 = 86_400_000;
+    let bounds: [(&'static str, i64); 4] = [
+        ("sidebar.group.today", midnight),
+        ("sidebar.group.yesterday", midnight - DAY),
+        ("sidebar.group.week", midnight - 7 * DAY),
+        ("sidebar.group.month", midnight - 30 * DAY),
+    ];
+    let mut groups: Vec<(&'static str, Vec<ConversationMeta>)> = Vec::new();
+    for c in recent_chats(st) {
+        let key = bounds
+            .iter()
+            .find(|(_, from)| c.updated_at >= *from)
+            .map(|(k, _)| *k)
+            .unwrap_or("sidebar.group.older");
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, list)) => list.push(c),
+            None => groups.push((key, vec![c])),
+        }
+    }
+    groups
+}
+
 // ---- menu item builders ----------------------------------------------------
 
 fn chat_menu_items(
@@ -480,6 +507,7 @@ pub fn Sidebar() -> impl IntoView {
         if name.trim().is_empty() { t("sidebar.user") } else { name }
     };
     let has_starred = move || st.conversations.with(|c| c.iter().any(|c| c.starred));
+    let model_name = move || st.selected_model.with(|m| m.as_ref().map(|m| m.name.clone()).unwrap_or_else(|| "Nox".into()));
 
     view! {
         <aside class=move || if is_collapsed() { "sidebar sidebar--collapsed" } else { "sidebar" }>
@@ -495,6 +523,7 @@ pub fn Sidebar() -> impl IntoView {
                 >
                     <span class="sidebar__row-icon sidebar__row-icon--accent">{icon("plus")}</span>
                     <span class="sidebar__row-label">{t("sidebar.new_chat")}</span>
+                    <kbd class="sidebar__kbd">"Ctrl ⇧ O"</kbd>
                 </button>
                 <label class="sidebar__row sidebar__search" title=t("sidebar.search")>
                     <span class="sidebar__row-icon">{icon("search")}</span>
@@ -555,17 +584,23 @@ pub fn Sidebar() -> impl IntoView {
                         {move || starred_chats(st).into_iter().map(|c| chat_row(st, c, chat_menu)).collect_view()}
                     </div>
                 </Show>
-                <div class="sidebar__section">
-                    <div class="sidebar__section-title">{t("sidebar.recent")}</div>
-                    {move || {
-                        let list = recent_chats(st);
-                        if list.is_empty() {
-                            view! { <div class="sidebar__empty">{t("sidebar.no_chats")}</div> }.into_any()
-                        } else {
-                            list.into_iter().map(|c| chat_row(st, c, chat_menu)).collect_view().into_any()
-                        }
-                    }}
-                </div>
+                {move || {
+                    let groups = recent_groups(st);
+                    if groups.is_empty() && !has_starred() {
+                        view! {
+                            <div class="sidebar__section">
+                                <div class="sidebar__empty">{t("sidebar.no_chats")}</div>
+                            </div>
+                        }.into_any()
+                    } else {
+                        groups.into_iter().map(|(key, list)| view! {
+                            <div class="sidebar__section">
+                                <div class="sidebar__section-title">{t(key)}</div>
+                                {list.into_iter().map(|c| chat_row(st, c, chat_menu)).collect_view()}
+                            </div>
+                        }).collect_view().into_any()
+                    }
+                }}
             </div>
 
             <div class="sidebar__footer">
@@ -579,8 +614,18 @@ pub fn Sidebar() -> impl IntoView {
                     }
                 >
                     <span class="sidebar__avatar">{initials}</span>
-                    <span class="sidebar__user-name">{user_name}</span>
-                    <span class="sidebar__user-chevron">{icon("chevron-down")}</span>
+                    <span class="sidebar__user-text">
+                        <span class="sidebar__user-name">{user_name}</span>
+                        <span class="sidebar__user-sub">{model_name}</span>
+                    </span>
+                </button>
+                <button
+                    type="button"
+                    class="sidebar__gear"
+                    title=move || t("sidebar.settings")
+                    on:click=move |_| st.settings_open.set(true)
+                >
+                    {icon("settings")}
                 </button>
             </div>
         </aside>
